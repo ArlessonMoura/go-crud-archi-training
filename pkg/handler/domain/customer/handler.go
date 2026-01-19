@@ -1,57 +1,55 @@
-package user
+package customer
 
 import (
 	"net/http"
 
 	"github.com/ArlessonMoura/go-crud-archi-training/dto"
-	handlerPorts "github.com/ArlessonMoura/go-crud-archi-training/pkg/handler"
 	"github.com/gin-gonic/gin"
 )
 
 type Handler struct {
-	userService handlerPorts.IUserService
+	customerService ICustomerService
 }
 
-func NewHandler(userService handlerPorts.IUserService) *Handler {
-	return &Handler{userService: userService}
+func NewHandler(customerService ICustomerService) *Handler {
+	return &Handler{customerService: customerService}
 }
 
 func (h *Handler) List(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	query, err := NewUserQueryParam(c)
+	query, err := NewCustomerQueryParam(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	_ = query // preparado para paginação futura
+	_ = query // reservado para paginação/filtros futuros
 
-	role := handlerPorts.UserRole(c.GetString("role"))
+	requesterID := c.GetString("userID")
+	role := UserRole(c.GetString("role"))
 
-	users, err := h.userService.List(ctx, role)
+	customers, err := h.customerService.List(ctx, requesterID, role)
 	if err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, users)
+	c.JSON(http.StatusOK, customers)
 }
 
 func (h *Handler) GetByID(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	param := UserPathParam{
-		ID: c.Param("id"),
-	}
+	param := CustomerPathParam{ID: c.Param("id")}
 	if err := param.Validate(); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	requesterID := c.GetString("userID")
-	role := handlerPorts.UserRole(c.GetString("role"))
+	role := UserRole(c.GetString("role"))
 
-	userDTO, err := h.userService.GetByID(
+	customer, err := h.customerService.GetByID(
 		ctx,
 		param.ID,
 		requesterID,
@@ -62,28 +60,28 @@ func (h *Handler) GetByID(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, userDTO)
+	c.JSON(http.StatusOK, customer)
 }
 
 func (h *Handler) Update(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	param := UserPathParam{ID: c.Param("id")}
+	param := CustomerPathParam{ID: c.Param("id")}
 	if err := param.Validate(); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	var input dto.UpdateUserDTO
+	var input dto.UpdateCustomerDTO
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	requesterID := c.GetString("userID")
-	role := handlerPorts.UserRole(c.GetString("role"))
+	role := UserRole(c.GetString("role"))
 
-	if err := h.userService.Update(
+	if err := h.customerService.Update(
 		ctx,
 		param.ID,
 		input,
@@ -100,16 +98,16 @@ func (h *Handler) Update(c *gin.Context) {
 func (h *Handler) Delete(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	param := UserPathParam{ID: c.Param("id")}
+	param := CustomerPathParam{ID: c.Param("id")}
 	if err := param.Validate(); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	requesterID := c.GetString("userID")
-	role := handlerPorts.UserRole(c.GetString("role"))
+	role := UserRole(c.GetString("role"))
 
-	if err := h.userService.Delete(
+	if err := h.customerService.Delete(
 		ctx,
 		param.ID,
 		requesterID,
