@@ -1,20 +1,26 @@
-# Guia de Arquitetura — Services & Storage
+# Guia de Arquitetura — Services, Handlers & Storage
 
-Este documento descreve a arquitetura do módulo `github.com/Wizzi-Cloud/backend-design`. O objetivo é consolidar o fluxo entre camadas, esclarecer responsabilidades, registrar decisões ratificadas e servir como referência única para a criação de novos domínios **sem alterar conceitos ou padrões existentes**.
+Este documento descreve uma arquitetura, e organização de arquivos e diretórios, baseados no módulo
+`github.com/Wizzi-Cloud/backend-design`.
+
+O objetivo é consolidar o fluxo entre camadas, esclarecer responsabilidades,
+registrar decisões ratificadas e servir como **referência única** para criação de
+novos domínios e serviços **sem alterar conceitos ou padrões existentes**.
 
 ---
 
 ## 1. Visão Geral
 
-A plataforma adota um fluxo **handler → service → storage**, com contratos explícitos (interfaces) e governança de dependências.
+A plataforma adota um fluxo **handler → service → storage**, com contratos explícitos
+e governança rigorosa de dependências.
 
 ```
 HTTP Request
     ↓
 Handler
-    ↓ (Service interface)
+    ↓ (Service port — definido pelo handler)
 Service
-    ↓ (Repository interface)
+    ↓ (Repository port — definido pelo service)
 Storage (driver)
     ↓
 Database
@@ -24,42 +30,52 @@ Características:
 
 - Fluxo síncrono e direto
 - Dependências sempre apontam para dentro
-- Contratos definidos por quem consome
-- Wiring explícito no handler (temporário, até a criação da façade `pkg/service`)
+- **Quem consome define o contrato**
+- Wiring explícito no handler
+- Domínios representam **contextos de negócio**, não entidades
 
 ---
 
-## 2. Panorama End-to-End
+## 2. Conceito Fundamental: Domínio ≠ Entidade
+
+> **Domínio é um contexto de negócio (DDD).**
+> **Entidades vivem dentro de domínios.**
+
+Exemplo adotado no projeto:
+
+- `core` → domínio central do sistema
+- `user`, `customer` → agregados do domínio `core`
+
+Essa decisão é **organizacional e intencional**, baseada em:
+
+- regras que evoluem juntas
+- ownership compartilhado
+- convenção do time
+
+---
+
+## 3. Panorama End-to-End
 
 ```
 Entrada externa (REST, Lambda, Scheduler)
         ↓
-Handler em pkg/handler/domain/<domínio>
-        # valida entrada, monta DTOs, resolve contexto (auth) e executa wiring
+Handler em pkg/handler/domain/<domínio>/<agregado>
+        # valida entrada, define contratos e executa wiring
         ↓
-Service em internal/service/domain/<domínio>
-        # aplica regras de negócio e usa apenas ports
+Service em internal/service/domain/<domínio>/<agregado>
+        # aplica regras de negócio e depende apenas de ports
         ↓
-Storage em internal/storage/<driver>/<domínio>
-        # implementa ports com o driver selecionado
+Storage em internal/storage/<driver>/<domínio>/<agregado>
+        # implementa ports usando o driver selecionado
 ```
 
 Notas importantes:
 
-- O handler não contém regra de negócio
-- O service não conhece HTTP nem drivers
-- O storage não conhece handlers nem DTOs
-
----
-
-## 3. Papéis e Responsabilidades das Camadas
-
-| Camada                      | Missão                                                              | Artefatos Principais                                       | Restrições                                                                                           |
-| --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `pkg/handler`               | Traduz protocolo → domínio, valida parâmetros e injeta dependências | `handler.go`, `init.go`, `ports.go`, validadores           | Não contém regra de negócio; importação de `internal/storage` permitida apenas no wiring (`init.go`) |
-| `internal/service`          | Publica contratos, concentra regra de negócio e helpers             | `domain/<domínio>/service.go`, `domain/<domínio>/ports.go` | Não conhece HTTP, DTOs de handler nem drivers                                                        |
-| `internal/storage/<driver>` | Implementa ports usando um driver específico                        | `<domínio>/repository.go`, `common/`                       | Não conhece handlers nem DTOs                                                                        |
-| `internal/common`           | Serviços transversais compartilhados                                | `dependencies.go`, `errors.go`, `pagination.go`            | Não implementa casos de uso                                                                          |
+- Handler **define o port do service** que consome
+- Service **define o port do repository** que consome
+- Service não conhece HTTP, handlers ou drivers
+- Storage não conhece handlers nem regras de negócio
+- Domínio é sempre a **primeira camada de organização**
 
 ---
 
@@ -67,107 +83,102 @@ Notas importantes:
 
 ```
 backend-design/
-├─ dto/                        # DTOs consumidos pelos handlers
+├─ dto/                                  # DTOs de entrada/saída dos handlers
 ├─ internal/
-│  ├─ common/                  # infraestrutura compartilhada
+│  ├─ common/                            # infraestrutura compartilhada
 │  ├─ service/
 │  │  └─ domain/
-│  │     └─ <domínio>/
-│  │        ├─ service.go      # implementação do serviço
-│  │        ├─ ports.go        # ports do domínio (única fonte de contratos de repo)
-│  │        └─ helpers/        # utilitários opcionais
+│  │     └─ <domínio>/                  # ex: core
+│  │        └─ <agregado>/              # ex: user, customer
+│  │           ├─ ports.go              # port do repository (definido pelo service)
+│  │           ├─ service.go            # implementação do service
+│  │           └─ helpers/              # utilitários opcionais
+│  │
 │  └─ storage/
-│     └─ <driver>/
-│        ├─ common/            # utilidades do driver
+│     └─ <driver>/                      # ex: sqlite, postgres
+│        ├─ common/                     # utilidades do driver
 │        └─ <domínio>/
-│           └─ repository.go   # implementação do port
+│           └─ <agregado>/
+│              └─ repository.go         # implementação do repository port
+│
 ├─ pkg/
-│  ├─ models/                  # modelos de banco de dados
+│  ├─ models/                           # modelos de persistência
 │  └─ handler/
 │     └─ domain/
-│        └─ <domínio>/
-│           ├─ handler.go         # handlers HTTP
-│           ├─ ports.go           # interfaces de service consumidas pelo handler
-│           ├─ path_parameter.go  # validação de path params
-│           ├─ query_parameter.go # validação de query params
-│           └─ init.go            # wiring explícito
+│        └─ <domínio>/                  # ex: core
+│           └─ <agregado>/              # ex: user, customer
+│              ├─ handler.go            # handlers HTTP
+│              ├─ ports.go              # port do service (definido pelo handler)
+│              ├─ path_parameter.go     # validação de path params
+│              ├─ query_parameter.go    # validação de query params
+│              └─ init.go               # wiring explícito
+│
 ├─ routes/
 ├─ ARCHITECTURE.md
 └─ go.mod
 ```
 
-Notas estruturais:
-
-- **Não existem mais ports legados fora do domínio**
-- Cada domínio é completamente autocontido em handler, service e storage
-- `ports.go` é um arquivo organizacional, não um pacote separado
-
 ---
 
 ## 5. Contratos e Implementações (Exemplo Canônico)
 
-### 5.1 Port do Domínio (Repository)
+### 5.1 Port do Service (definido pelo Handler)
 
-**`internal/service/domain/example/ports.go`**
+**`pkg/handler/domain/core/user/ports.go`**
 
 ```go
-type IExampleRepository interface {
- ExampleFunction(param string) (string, error)
+type IUserService interface {
+    List(ctx context.Context, role UserRole) ([]dto.UserDTO, error)
+    GetByID(ctx context.Context, id, requesterID string, role UserRole) (dto.UserDTO, error)
 }
 ```
 
+> Este contrato representa **exatamente o que o handler precisa** para atender HTTP.
+
 ---
 
-### 5.2 Implementação do Service
+### 5.2 Port do Repository (definido pelo Service)
 
-**`internal/service/domain/example/service.go`**
+**`internal/service/domain/core/user/ports.go`**
+
+```go
+type IUserRepository interface {
+    List(ctx context.Context) ([]models.User, error)
+    GetByID(ctx context.Context, id string) (models.User, error)
+}
+```
+
+> O domínio define este contrato sem qualquer dependência de HTTP ou drivers.
+
+---
+
+### 5.3 Implementação do Service
+
+**`internal/service/domain/core/user/service.go`**
 
 ```go
 type Service struct {
- repo IExampleRepository
+    repo IUserRepository
 }
 
-func NewService(repo IExampleRepository) *Service {
- return &Service{repo: repo}
-}
-
-func (s *Service) ExampleServiceFunction(param string) (string, error) {
- return s.repo.ExampleFunction(param)
+func NewService(repo IUserRepository) *Service {
+    return &Service{repo: repo}
 }
 ```
 
 ---
 
-### 5.3 Implementação do Storage (Driver)
+### 5.4 Implementação do Storage (SQLite)
 
-**`internal/storage/sqlite/example/repository.go`**
+**`internal/storage/sqlite/core/user/repository.go`**
 
 ```go
 type Repository struct {
- db *gorm.DB
+    db *gorm.DB
 }
 
 func NewRepository(db *gorm.DB) *Repository {
- return &Repository{db: db}
-}
-
-func (r *Repository) ExampleFunction(param string) (string, error) {
- if param == "" {
-  return "", errors.New("param cannot be empty")
- }
- return "example result " + param, nil
-}
-```
-
----
-
-### 5.4 Port do Service Consumido pelo Handler
-
-**`pkg/handler/domain/example/ports.go`**
-
-```go
-type IExampleService interface {
- ExampleServiceFunction(ctx context.Context, param string) (string, error)
+    return &Repository{db: db}
 }
 ```
 
@@ -175,107 +186,71 @@ type IExampleService interface {
 
 ### 5.5 Wiring no Handler
 
-**`pkg/handler/domain/example/init.go`**
+**`pkg/handler/domain/core/user/init.go`**
 
 ```go
-repo := exampleStorage.NewRepository(db)
-svc := exampleService.NewService(repo)
+repo := userStorage.NewRepository(db)
+svc  := userService.NewService(repo)
 return NewHandler(svc)
 ```
+
+> O wiring conecta **implementações concretas** aos **ports definidos pelo consumidor**.
 
 ---
 
 ## 6. Decisões Arquiteturais Ratificadas
 
-- Ports **existem apenas dentro do domínio** (handler e service).
-- Não há mais ports legados ou globais.
-- Services e storages devem declarar assertions de interface (`assertions.go`).
-- Toda interface publicada possui uma suíte `contract_test.go` reutilizada por todos os drivers.
-- Handlers executam apenas validação sintática, leitura de contexto (auth) e mapeamento de entrada.
-- Lógica de negócio e autorização residem exclusivamente no service.
-- Wiring ocorre no handler enquanto a façade `pkg/service` não existir.
-- Logs, erros e métricas são centralizados em `internal/common`.
+- Domínios representam **contextos de negócio**, não entidades
+- `core` é o domínio central atual
+- User e Customer são agregados do domínio `core`
+- **Handler define o port do service que consome**
+- **Service define o port do repository que consome**
+- Ports vivem próximos ao agregado que os define
+- Wiring ocorre exclusivamente no `init.go` do handler
+- Import cycles são evitados por **ports unidirecionais**
 
 ---
 
 ## 7. Governança de Dependências (depguard)
 
 ```yaml
-linters:
-  enable:
-    - depguard
-
 linters-settings:
   depguard:
     rules:
       default:
-        files:
-          - '**/*.go'
         deny:
-          - pkg: 'github.com/Wizzi-Cloud/backend-design/internal/storage/.*'
-            desc: 'Não importe storage direto; exceção apenas para wiring controlado em pkg/handler.'
-          - pkg: 'github.com/Wizzi-Cloud/backend-design/internal/service/.*'
-            desc: 'Somente handlers podem importar internal/service diretamente.'
-      handlers-only:
-        files:
-          - 'pkg/handler/**.go'
+          - pkg: 'internal/storage/.*'
+            desc: 'Storage só pode ser importado no wiring do handler'
+      handler:
         allow:
-          - 'github.com/Wizzi-Cloud/backend-design/internal/service/.*'
-          - 'github.com/Wizzi-Cloud/backend-design/internal/storage/.*'
-      service-only:
-        files:
-          - 'internal/service/**.go'
+          - 'internal/service/.*'
+          - 'internal/storage/.*'
+      service:
         allow:
-          - 'github.com/Wizzi-Cloud/backend-design/internal/storage/.*'
+          - 'internal/common/.*'
 ```
 
 ---
 
 ## 8. Qualidade, Testes e Observabilidade
 
-- Mínimo de dois testes por caso de uso (feliz + falha).
-
-- Contract tests executados automaticamente na CI.
-
+- Services possuem testes de regra de negócio
+- Repositórios implementam contract tests
 - Métricas padronizadas:
-  - `service_<domínio>_<caso>_latency_ms`
-  - `service_<domínio>_<caso>_requests_total`
-  - `storage_<domínio>_<caso>_failures_total`
-  - `storage_<driver>_pool_in_use` (opcional)
-
-- Feature toggles documentados neste guia antes do rollout.
+  - `service_<domínio>_<agregado>_<caso>_latency_ms`
+  - `storage_<driver>_<domínio>_<agregado>_errors_total`
 
 ---
 
-## 9. Checklist de Rollout
+## 9. Glossário
 
-1. Criar `internal/service/domain/<domínio>/`.
-2. Definir `ports.go` do domínio.
-3. Implementar `service.go`.
-4. Implementar `internal/storage/<driver>/<domínio>/repository.go`.
-5. Adicionar assertions de interface.
-6. Escrever `contract_test.go`.
-7. Criar `pkg/handler/domain/<domínio>/` com validações e wiring.
-8. Ajustar regras do `depguard` se necessário.
-9. Registrar métricas e toggles neste documento.
-
----
-
-## 10. Glossário
-
-- **Port:** Interface definida pelo domínio que descreve uma dependência externa.
-- **Driver-first:** Organização de storage por backend (`internal/storage/<driver>`).
-- **Wiring:** Montagem explícita de dependências no handler.
-
----
-
-## 11. Referências
-
-- `go.mod`: módulo `github.com/Wizzi-Cloud/backend-design`
-- `internal/common/dependencies.go`
+- **Domínio:** Contexto de negócio (DDD)
+- **Agregado:** Conjunto coeso de entidades dentro de um domínio
+- **Port:** Interface definida por quem consome
+- **Wiring:** Montagem explícita das dependências
 
 ---
 
 ## Histórico
 
-- **Out/2025** — Consolidação definitiva de ports por domínio (handler e service) e remoção de ports legados.
+- **Out/2025** — Consolidação domain-first

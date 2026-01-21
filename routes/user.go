@@ -1,7 +1,7 @@
 package routes
 
 import (
-	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/user"
+	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/core/user"
 	"github.com/gin-gonic/gin"
 )
 

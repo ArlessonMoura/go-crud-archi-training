@@ -3,8 +3,8 @@ package routes
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/customer"
-	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/user"
+	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/core/customer"
+	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/core/user"
 )
 
 
