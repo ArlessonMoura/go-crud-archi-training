@@ -9,6 +9,7 @@ import (
 func RegisterCustomerRoutes(rg *gin.RouterGroup, h *customer.Handler) {
 	r := rg.Group("/customers")
 
+	r.POST("", h.Create)
 	r.GET("", h.List)
 	r.GET("/:id", h.GetByID)
 	r.PUT("/:id", h.Update)
