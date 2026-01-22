@@ -63,6 +63,32 @@ func (h *Handler) GetByID(c *gin.Context) {
 	c.JSON(http.StatusOK, customer)
 }
 
+func (h *Handler) Create(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	var input dto.CreateCustomerDTO
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	requesterID := c.GetString("userID")
+	role := UserRole(c.GetString("role"))
+
+	customerID, err := h.customerService.Create(
+		ctx,
+		input,
+		requesterID,
+		role,
+	)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": customerID})
+}
+
 func (h *Handler) Update(c *gin.Context) {
 	ctx := c.Request.Context()
 

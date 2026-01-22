@@ -3,9 +3,10 @@ package customer
 import (
 	"gorm.io/gorm"
 
-	customerService "github.com/ArlessonMoura/go-crud-archi-training/internal/service/domain/customer/service"
-	customerStorage "github.com/ArlessonMoura/go-crud-archi-training/internal/storage/sqlite/customer/service"
+	customerService "github.com/ArlessonMoura/go-crud-archi-training/internal/service/domain/core/customer"
+	customerStorage "github.com/ArlessonMoura/go-crud-archi-training/internal/storage/sqlite/core/customer"
 )
+
 
 
 func InitHandler(db *gorm.DB) *Handler {
