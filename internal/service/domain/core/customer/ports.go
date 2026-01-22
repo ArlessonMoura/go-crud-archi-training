@@ -7,6 +7,7 @@ type Customer struct {
 	ID        string
 	Name      string
 	Email     string
+	Phone     string
 	OwnerID   string // user dono do customer
 	Active    bool
 	CreatedAt int64
