@@ -9,6 +9,7 @@ import (
 
 	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/core/customer"
 	"github.com/ArlessonMoura/go-crud-archi-training/pkg/handler/domain/core/user"
+	"github.com/ArlessonMoura/go-crud-archi-training/pkg/models"
 	"github.com/ArlessonMoura/go-crud-archi-training/routes"
 )
 
@@ -17,6 +18,11 @@ func main() {
 	db, err := gorm.Open(sqlite.Open("agenda.db"), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("Erro ao conectar ao banco de dados: %v", err)
+	}
+
+	// Auto migrate models
+	if err := db.AutoMigrate(&models.UserModel{}, &models.CustomerModel{}); err != nil {
+		log.Fatalf("Erro ao executar migrations: %v", err)
 	}
 
 	// Instanciar handlers
