@@ -6,6 +6,8 @@ import (
 
 	"github.com/ArlessonMoura/go-crud-archi-training/dto"
 	"github.com/ArlessonMoura/go-crud-archi-training/pkg/models"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var (
@@ -13,11 +15,11 @@ var (
 	ErrForbidden = errors.New("forbidden")
 )
 
-type Role string
+type UserRole string
 
 const (
-	RoleUser  Role = "USER"
-	RoleAdmin Role = "ADMIN"
+	RoleUser  UserRole = "USER"
+	RoleAdmin UserRole = "ADMIN"
 )
 
 type Service struct {
@@ -36,7 +38,7 @@ List:
 func (s *Service) List(
 	ctx context.Context,
 	requesterID string,
-	requesterRole Role,
+	requesterRole UserRole,
 ) ([]dto.UserDTO, error) {
 
 	var users []models.UserModel
@@ -81,7 +83,7 @@ func (s *Service) GetByID(
 	ctx context.Context,
 	id string,
 	requesterID string,
-	requesterRole Role,
+	requesterRole UserRole,
 ) (dto.UserDTO, error) {
 
 	if requesterRole != RoleAdmin && id != requesterID {
@@ -115,7 +117,7 @@ func (s *Service) Update(
 	id string,
 	input dto.UpdateUserDTO,
 	requesterID string,
-	requesterRole Role,
+	requesterRole UserRole,
 ) error {
 
 	user, err := s.repo.GetByID(ctx, id)
@@ -155,7 +157,7 @@ func (s *Service) Delete(
 	ctx context.Context,
 	id string,
 	requesterID string,
-	requesterRole Role,
+	requesterRole UserRole,
 ) error {
 
 	user, err := s.repo.GetByID(ctx, id)
@@ -168,4 +170,33 @@ func (s *Service) Delete(
 	}
 
 	return s.repo.Delete(ctx, id)
+}
+
+/*
+Create:
+- Qualquer um pode criar um novo usuário
+*/
+func (s *Service) Create(
+	ctx context.Context,
+	input dto.CreateUserDTO,
+) (string, error) {
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+
+	user := &models.UserModel{
+		ID:       uuid.New().String(),
+		Name:     input.Name,
+		Email:    input.Email,
+		Password: string(hashedPassword),
+		Role:     models.UserRole(input.Role),
+		Active:   true,
+	}
+
+	if err := s.repo.Update(ctx, user); err != nil {
+		return "", err
+	}
+
+	return user.ID, nil
 }

@@ -6,7 +6,8 @@ import (
 	"github.com/ArlessonMoura/go-crud-archi-training/pkg/models"
 )
 
-type Repository interface {
+type IUserRepository interface {
+	Create(ctx context.Context, user *models.UserModel) (string, error)
 	List(ctx context.Context) ([]models.UserModel, error)
 	GetByID(ctx context.Context, id string) (*models.UserModel, error)
 	Update(ctx context.Context, user *models.UserModel) error
