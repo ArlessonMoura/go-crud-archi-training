@@ -19,8 +19,9 @@ UserService:
 - USER não pode acessar outros usuários
 */
 type IUserService interface {
-	List(ctx context.Context, requesterRole UserRole) (dto.UserDTO, error)
+	List(ctx context.Context, requesterID string, requesterRole UserRole) ([]dto.UserDTO, error)
 	GetByID(ctx context.Context, id string, requesterID string, requesterRole UserRole) (dto.UserDTO, error)
+	Create(ctx context.Context, input dto.CreateUserDTO) (string, error)
 	Update(ctx context.Context, id string, input dto.UpdateUserDTO, requesterID string, requesterRole UserRole) error
 	Delete(ctx context.Context, id string, requesterID string, requesterRole UserRole) error
 }

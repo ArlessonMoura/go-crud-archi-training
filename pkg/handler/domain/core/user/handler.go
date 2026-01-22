@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+
 type Handler struct {
 	userService IUserService
 }
@@ -25,9 +26,10 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	_ = query // preparado para paginação futura
 
+	requesterID := c.GetString("userID")
 	role := UserRole(c.GetString("role"))
 
-	users, err := h.userService.List(ctx, role)
+	users, err := h.userService.List(ctx, requesterID, role)
 	if err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 		return
@@ -62,6 +64,24 @@ func (h *Handler) GetByID(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, userDTO)
+}
+
+func (h *Handler) Create(c *gin.Context) {
+	ctx := c.Request.Context()
+
+	var input dto.CreateUserDTO
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	userID, err := h.userService.Create(ctx, input)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": userID})
 }
 
 func (h *Handler) Update(c *gin.Context) {

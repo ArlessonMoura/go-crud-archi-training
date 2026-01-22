@@ -3,8 +3,8 @@ package user
 import (
 	"gorm.io/gorm"
 
-	userService "github.com/ArlessonMoura/go-crud-archi-training/internal/service/domain/core/user/service"
-	userStorage "github.com/ArlessonMoura/go-crud-archi-training/internal/storage/sqlite/core/user/service"
+	userService "github.com/ArlessonMoura/go-crud-archi-training/internal/service/domain/core/user"
+	userStorage "github.com/ArlessonMoura/go-crud-archi-training/internal/storage/sqlite/core/user"
 )
 
 
